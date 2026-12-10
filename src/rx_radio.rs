@@ -45,6 +45,7 @@ pub enum Radio {
 }
 
 impl Radio {
+    /// Constructor.
     #[must_use]
     pub const fn new(radio_type: RadioType) -> Radio {
         match radio_type {

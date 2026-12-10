@@ -30,6 +30,72 @@ enum State {
 impl State {
     const SIZE_BYTE: u8 = 0x20;
     const COMMAND_BYTE: u8 = 0x40;
+
+    pub fn on_byte_received(
+        &mut self,
+        byte: u8,
+        buffer: &mut [u8; IbusDecoder::PAYLOAD_LENGTH],
+    ) -> Option<(RxChannels, RxLinkStatus)> {
+        let mut complete = false;
+
+        *self = match core::mem::take(self) {
+            Self::WaitForSizeByte => {
+                if byte == Self::SIZE_BYTE {
+                    Self::WaitForCommandByte
+                } else {
+                    Self::WaitForSizeByte
+                }
+            }
+            Self::WaitForCommandByte => {
+                if byte == Self::COMMAND_BYTE {
+                    // The iBUS checksum is the one's complement of the sum of the first 30 bytes.
+                    // Start with a value of 0xFFFF and subtract every byte from it.
+                    // So we subtract the size and command bytes here.
+                    let checksum = 0xFFFF - u16::from(Self::SIZE_BYTE) - u16::from(Self::COMMAND_BYTE);
+                    Self::ReadPayload { index: 0, checksum }
+                } else {
+                    Self::WaitForSizeByte
+                }
+            }
+            Self::ReadPayload { index, mut checksum } => {
+                checksum -= u16::from(byte);
+                buffer[index] = byte;
+                let index = index + 1;
+                if index >= buffer.len() {
+                    Self::ValidateChecksum { checksum, is_first_byte: true, checksum_first_byte: 0 }
+                } else {
+                    Self::ReadPayload { index, checksum }
+                }
+            }
+            Self::ValidateChecksum { checksum, is_first_byte, checksum_first_byte } => {
+                if is_first_byte {
+                    Self::ValidateChecksum { checksum, is_first_byte: false, checksum_first_byte: byte }
+                } else {
+                    // Captured the second byte.
+                    let checksum_received = u16::from_le_bytes([checksum_first_byte, byte]);
+                    if checksum == checksum_received {
+                        complete = true;
+                    }
+                    // Reset state to WaitForSizeByte for the next packet.
+                    // This happens regardless of whether the checksum succeeds or fails.
+                    Self::WaitForSizeByte
+                }
+            }
+        };
+
+        if complete {
+            const THROTTLE_CHANNEL: usize = 2;
+            let mut channels = RxChannels::default();
+            // .as_chunks::<2>().0 gives a slice of [u8; 2] arrays
+            for (ii, &chunk) in buffer.as_chunks::<2>().0.iter().enumerate() {
+                channels[ii] = u16::from_le_bytes(chunk);
+            }
+            let link_status = if channels[THROTTLE_CHANNEL] < 950 { RxLinkStatus::Failsafe } else { RxLinkStatus::Ok };
+            Some((channels, link_status))
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +116,7 @@ impl IbusDecoder {
     pub const PACKET_LENGTH: usize = 32;
     const PAYLOAD_LENGTH: usize = 28;
 
+    /// Constructor.
     #[must_use]
     pub const fn new() -> Self {
         Self { state: State::WaitForSizeByte, buffer: [0u8; Self::PAYLOAD_LENGTH] }
@@ -60,67 +127,7 @@ impl IbusDecoder {
     /// Processes a single byte incoming from the UART interface.
     /// Returns `Some(&[u16; 14])` only when a valid frame passes checksum validation.
     pub fn on_byte_received(&mut self, byte: u8) -> Option<(RxChannels, RxLinkStatus)> {
-        let mut complete = false;
-
-        self.state = match core::mem::take(&mut self.state) {
-            State::WaitForSizeByte => {
-                if byte == State::SIZE_BYTE {
-                    State::WaitForCommandByte
-                } else {
-                    State::WaitForSizeByte
-                }
-            }
-            State::WaitForCommandByte => {
-                if byte == State::COMMAND_BYTE {
-                    // The iBUS checksum is the one's complement of the sum of the first 30 bytes.
-                    // Start with a value of 0xFFFF and subtract every byte from it.
-                    // So we subtract the size and command bytes here.
-                    let checksum = 0xFFFF - u16::from(State::SIZE_BYTE) - u16::from(State::COMMAND_BYTE);
-                    State::ReadPayload { index: 0, checksum }
-                } else {
-                    State::WaitForSizeByte
-                }
-            }
-            State::ReadPayload { index, mut checksum } => {
-                checksum -= u16::from(byte);
-                self.buffer[index] = byte;
-                let index = index + 1;
-
-                if index >= self.buffer.len() {
-                    State::ValidateChecksum { checksum, is_first_byte: true, checksum_first_byte: 0 }
-                } else {
-                    State::ReadPayload { index, checksum }
-                }
-            }
-            State::ValidateChecksum { checksum, is_first_byte, checksum_first_byte } => {
-                if is_first_byte {
-                    State::ValidateChecksum { checksum, is_first_byte: false, checksum_first_byte: byte }
-                } else {
-                    // Captured the second byte.
-                    let checksum_received = u16::from_le_bytes([checksum_first_byte, byte]);
-                    if checksum == checksum_received {
-                        complete = true;
-                    }
-                    // Reset state to WaitForSizeByte for the next packet.
-                    // This happens regardless of whether the checksum succeeds or fails.
-                    State::WaitForSizeByte
-                }
-            }
-        };
-        if complete {
-            const THROTTLE_CHANNEL: usize = 2;
-
-            let mut channels = RxChannels::default();
-            // .as_chunks::<2>().0 gives a slice of [u8; 2] arrays
-            for (ii, &chunk) in self.buffer.as_chunks::<2>().0.iter().enumerate() {
-                channels[ii] = u16::from_le_bytes(chunk);
-            }
-            let link_status = if channels[THROTTLE_CHANNEL] < 950 { RxLinkStatus::Failsafe } else { RxLinkStatus::Ok };
-
-            Some((channels, link_status))
-        } else {
-            None
-        }
+        self.state.on_byte_received(byte, &mut self.buffer)
     }
 
     #[allow(unused)]

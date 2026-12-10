@@ -36,6 +36,7 @@ impl SbusDecoder {
     const FRAME_LOST: u8 = 0x04;
     const FAILSAFE: u8 = 0x08;
 
+    /// Constructor.
     #[must_use]
     pub const fn new() -> Self {
         Self { state: State::WaitForHeaderByte, buffer: [0u8; Self::PACKET_LENGTH] }

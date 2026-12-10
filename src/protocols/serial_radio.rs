@@ -14,6 +14,7 @@ impl Default for RadioSerial {
 }
 
 impl RadioSerial {
+    /// Constructor.
     pub const fn new() -> Self {
         Self { packet_is_empty: true, received_packet_count: 0, error_packet_count: 0, packet_index: 0, start_time: 0 }
     }

@@ -192,6 +192,7 @@ impl Default for CrsfLinkStatistics {
 }
 
 impl CrsfLinkStatistics {
+    /// Constructor.
     pub const fn new() -> Self {
         Self {
             uplink_rssi_dbm: 0,

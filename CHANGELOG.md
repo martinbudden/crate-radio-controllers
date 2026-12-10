@@ -20,6 +20,8 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 ### Changed
 
 - moved `MaxSize` trait out of `serde` feature into `storage` feature.
+- moved `on_byte_received` out of `CrsfDecoder` into `State`.
+- moved `on_byte_received` out of `IbusDecoder` into `State`.
 
 ## [0.1.9] - 2026-10-23
 

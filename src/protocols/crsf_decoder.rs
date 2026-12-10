@@ -18,7 +18,91 @@ pub enum State {
 
 impl State {
     const SYNC_BYTE: u8 = 0xC8;
+
+    pub fn on_byte_received(&mut self, byte: u8, buffer: &mut [u8; CrsfDecoder::MAX_PACKET_SIZE]) -> Option<RxFrame> {
+        let mut complete = false;
+
+        *self = match core::mem::take(self) {
+            Self::WaitForSyncByte => {
+                if byte == Self::SYNC_BYTE {
+                    Self::WaitForLengthByte
+                } else {
+                    Self::WaitForSyncByte
+                }
+            }
+            Self::WaitForLengthByte => {
+                let payload_len = byte as usize;
+                if (3..=(CrsfDecoder::MAX_PACKET_SIZE)).contains(&payload_len) {
+                    Self::ReadPayload { index: 0, length: payload_len }
+                } else {
+                    Self::WaitForSyncByte
+                }
+            }
+            Self::ReadPayload { index, length } => {
+                // Let index fill all payload bytes completely (Type + Payload = expected_len - 1).
+                // For a standard frame of length 24, this will fill buffer indices 0 to 22.
+                buffer[index] = byte;
+
+                if index >= length - 2 {
+                    Self::ValidateChecksum { length }
+                } else {
+                    let index = index + 1;
+                    Self::ReadPayload { index, length }
+                }
+            }
+            Self::ValidateChecksum { length } => {
+                // const BUFFER_SIZE: usize = 23;
+                // This byte is now the CRC byte
+                let received_crc = byte;
+                // length is length of type, payload, and CRC
+                // CRC is calculated on all bytes from type to end of payload
+                // CRSF payload for checksum is always (Length - 1).
+                //let payload = &self.buffer[..BUFFER_SIZE];
+                let payload = &buffer[..length - 1];
+                if CrcDvbS2::calculate(payload) == received_crc {
+                    complete = true;
+                }
+                Self::WaitForSyncByte
+            }
+        };
+
+        if complete {
+            // Optimize for the RcChannels frame type.
+            let frame_type = buffer[0];
+            if frame_type == RxFrameType::RcChannels as u8 {
+                if let Ok(channel_data) = buffer[1..23].try_into() {
+                    let channels = Payload22::parse_payload(channel_data);
+                    let channels = RxChannels::from_channels(channels);
+                    let link_status = RxLinkStatus::Ok;
+                    return Some(RxFrame::ChannelsLinkStatus { channels, link_status });
+                }
+                return None;
+            }
+            let frame_type = RxFrameType::from_u8(frame_type);
+            let rx_frame = match frame_type {
+                RxFrameType::Heartbeat => Some(RxFrame::Heartbeat()),
+                RxFrameType::LinkStatisticsTx => Some(RxFrame::LinkStatisticsTx {
+                    rssi_dbm: buffer[1],
+                    rssi_percent: buffer[2],
+                    link_quality: buffer[3],
+                    snr: buffer[4].cast_signed(),
+                }),
+                RxFrameType::BatterySensor => {
+                    // Battery (Type 0x08)
+                    // Big-Endian packing: [Volt High] [Volt Low] [Curr High] [Curr Low] ...
+                    let voltage = u16::from_be_bytes([buffer[1], buffer[2]]);
+                    let current = u16::from_be_bytes([buffer[3], buffer[4]]);
+                    Some(RxFrame::Battery { voltage, current })
+                }
+                _ => Some(RxFrame::Unknown { frame_type: buffer[0] }),
+            };
+            return rx_frame;
+        }
+
+        None
+    }
 }
+
 /// packet is composed as follows
 /// byte 0: sync;
 /// byte 1: length; // length is length of type, payload, and CRC
@@ -41,12 +125,12 @@ impl Default for CrsfDecoder {
 
 impl CrsfDecoder {
     pub const CHANNEL_COUNT: usize = 16;
-
     pub const MAX_PACKET_SIZE: usize = 64;
 
     // Length of the bit-packed payload (16 channels * 11 bits = 176 bits = 22 bytes).
     // const RC_PAYLOAD_LENGTH: usize = 22;
 
+    /// Constructor.
     #[must_use]
     pub const fn new() -> Self {
         Self { state: State::WaitForSyncByte, buffer: [0u8; Self::MAX_PACKET_SIZE] }
@@ -58,90 +142,7 @@ impl CrsfDecoder {
     /// Returns `Some(RxFrame)` on successfully parsing a CRSF frame.
     /// Currently only handles `FRAMETYPE_RC_CHANNELS_PACKED`.
     pub fn on_byte_received(&mut self, byte: u8) -> Option<RxFrame> {
-        let mut complete = false;
-
-        self.state = match core::mem::take(&mut self.state) {
-            State::WaitForSyncByte => {
-                if byte == State::SYNC_BYTE {
-                    State::WaitForLengthByte
-                } else {
-                    State::WaitForSyncByte
-                }
-            }
-            State::WaitForLengthByte => {
-                let payload_len = byte as usize;
-                if (3..=(Self::MAX_PACKET_SIZE)).contains(&payload_len) {
-                    State::ReadPayload { index: 0, length: payload_len }
-                } else {
-                    State::WaitForSyncByte
-                }
-            }
-            State::ReadPayload { index, length } => {
-                // Let index fill all payload bytes completely (Type + Payload = expected_len - 1).
-                // For a standard frame of length 24, this will fill buffer indices 0 to 22.
-                self.buffer[index] = byte;
-
-                if index >= length - 2 {
-                    State::ValidateChecksum { length }
-                } else {
-                    let index = index + 1;
-                    State::ReadPayload { index, length }
-                }
-            }
-            State::ValidateChecksum { length } => {
-                // const BUFFER_SIZE: usize = 23;
-                // This byte is now the CRC byte
-                let received_crc = byte;
-
-                // length is length of type, payload, and CRC
-                // CRC is calculated on all bytes from type to end of payload
-                // CRSF payload for checksum is always (Length - 1).
-                //let payload = &self.buffer[..BUFFER_SIZE];
-                let payload = &self.buffer[..length - 1];
-
-                if CrcDvbS2::calculate(payload) == received_crc {
-                    complete = true;
-                }
-                State::WaitForSyncByte
-            }
-        };
-
-        if complete {
-            // Optimize for the RcChannels frame type.
-            let frame_type = self.buffer[0];
-            if frame_type == RxFrameType::RcChannels as u8 {
-                if let Ok(channel_data) = self.buffer[1..23].try_into() {
-                    let channels = Payload22::parse_payload(channel_data);
-                    let channels = RxChannels::from_channels(channels);
-                    let link_status = RxLinkStatus::Ok;
-
-                    return Some(RxFrame::ChannelsLinkStatus { channels, link_status });
-                }
-                return None;
-            }
-            let frame_type = RxFrameType::from_u8(frame_type);
-            let rx_frame = match frame_type {
-                RxFrameType::Heartbeat => Some(RxFrame::Heartbeat()),
-                RxFrameType::LinkStatisticsTx => Some(RxFrame::LinkStatisticsTx {
-                    rssi_dbm: self.buffer[1],
-                    rssi_percent: self.buffer[2],
-                    link_quality: self.buffer[3],
-                    snr: self.buffer[4].cast_signed(),
-                }),
-                RxFrameType::BatterySensor => {
-                    // Battery (Type 0x08)
-                    // Big-Endian packing: [Volt High] [Volt Low] [Curr High] [Curr Low] ...
-                    let voltage = u16::from_be_bytes([self.buffer[1], self.buffer[2]]);
-                    let current = u16::from_be_bytes([self.buffer[3], self.buffer[4]]);
-                    Some(RxFrame::Battery { voltage, current })
-                }
-
-                _ => Some(RxFrame::Unknown { frame_type: self.buffer[0] }),
-            };
-            return rx_frame;
-        }
-
-        None
+        self.state.on_byte_received(byte, &mut self.buffer)
     }
 
     /// Helper function to build a completely valid, binary-accurate CRSF packet.
