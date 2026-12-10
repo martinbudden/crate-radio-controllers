@@ -1,14 +1,12 @@
-#[cfg(feature = "storage")]
-use sequential_storage::map::PostcardValue;
 #[cfg(feature = "serde")]
-use {
-    postcard::experimental::max_size::MaxSize,
-    serde::{Deserialize, Serialize},
-};
+use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "storage")]
+use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
 /// Configuration data for Rates.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct RatesConfig {
     pub limits: [u16; Self::AXIS_COUNT],
     pub rc_rates: [u8; Self::AXIS_COUNT],
@@ -57,7 +55,8 @@ impl RatesConfig {
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub enum ThrottleLimitType {
     #[default]
     Off = 0,
@@ -72,6 +71,7 @@ impl_try_from_u8!(ThrottleLimitType);
 
 impl ThrottleLimitType {
     /// Forgiving conversion from u8 to `ThrottleLimitType`, converts invalid values to default.
+    #[inline]
     #[must_use]
     pub fn from_u8(value: u8) -> Self {
         match value {
@@ -85,7 +85,8 @@ impl ThrottleLimitType {
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub enum RatesType {
     Betaflight = 0,
     Raceflight = 1,
@@ -147,19 +148,20 @@ impl Rates {
     /// Constructor.
     #[must_use]
     pub fn new(config: RatesConfig) -> Self {
-        Self {
-            limits: [f32::from(config.limits[0]), f32::from(config.limits[1]), f32::from(config.limits[2])],
-            rc_rates: [f32::from(config.rc_rates[0]), f32::from(config.rc_rates[1]), f32::from(config.rc_rates[2])],
-            rc_expos: [f32::from(config.rc_expos[0]), f32::from(config.rc_expos[1]), f32::from(config.rc_expos[2])],
-            rates: [f32::from(config.rates[0]), f32::from(config.rates[1]), f32::from(config.rates[2])],
-            throttle_midpoint: f32::from(config.throttle_midpoint),
-            throttle_expo: f32::from(config.throttle_expo),
-            throttle_limit_type: config.throttle_limit_type,
-            throttle_limit_percent: f32::from(config.throttle_limit_percent),
+        let mut rates = Self {
+            limits: [0.0; Self::AXIS_COUNT],
+            rc_rates: [0.0; Self::AXIS_COUNT],
+            rc_expos: [0.0; Self::AXIS_COUNT],
+            rates: [0.0; Self::AXIS_COUNT],
+            throttle_midpoint: 0.0,
+            throttle_expo: 0.0,
+            throttle_limit_type: ThrottleLimitType::default(),
+            throttle_limit_percent: 0.0,
             max_roll_angle_degrees: 60.0,
             max_pitch_angle_degrees: 60.0,
-            //rates_type: Self::TYPE_ACTUAL,
-        }
+        };
+        rates.set(config);
+        rates
     }
 }
 
@@ -174,12 +176,14 @@ impl Rates {
         self.throttle_limit_type = config.throttle_limit_type;
         self.throttle_limit_percent = f32::from(config.throttle_limit_percent);
     }
+
     pub fn set_to_pass_through(&mut self) {
         self.rc_rates = [100.0, 100.0, 100.0]; // center sensitivity
         self.rc_expos = [0.0, 0.0, 0.0]; // movement sensitivity, nonlinear
         self.rates = [0.0, 0.0, 0.0]; // movement sensitivity, linear
         //self.rates.rates_type = Self::TYPE_ACTUAL;
     }
+
     #[must_use]
     pub fn apply(self, axis: usize, rc_command: f32) -> f32 {
         let rc_command2 = rc_command * rc_command;
@@ -204,9 +208,9 @@ mod test_traits {
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     fn is_full_eq<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + Eq + PartialEq>() {}
     #[cfg(feature = "serde")]
-    fn is_serde<T: Serialize + MaxSize + for<'a> Deserialize<'a>>() {}
+    fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {

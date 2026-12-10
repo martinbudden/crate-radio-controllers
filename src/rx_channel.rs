@@ -1,17 +1,15 @@
-use core::ops::{Index, IndexMut, Range};
+use core::ops::{Index, IndexMut, Range, RangeTo};
 
-#[cfg(feature = "storage")]
-use sequential_storage::map::PostcardValue;
 #[cfg(feature = "serde")]
-use {
-    postcard::experimental::max_size::MaxSize,
-    serde::{Deserialize, Serialize},
-};
+use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "storage")]
+use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
 
 /// AETR (ailerons, elevators, throttle, rudder) ordering.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub enum RxChannel {
     #[default]
     Roll = 0,
@@ -113,7 +111,8 @@ impl RxChannel {
 /// So for example if the `CHANNEL_AUX1` is > 1500 that might correspond to the motors being "armed"
 /// while a value < 1500 might correspond to the motors being "disarmed".
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize, MaxSize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "storage", derive(MaxSize))]
 pub struct RxChannelRange {
     pub start: u8,
     pub end: u8,
@@ -148,6 +147,7 @@ impl RxChannelRange {
     }
 
     /// Construct from PWM values.
+    #[inline]
     #[must_use]
     pub fn from_pwm(pwm_start: u16, pwm_end: u16) -> Self {
         Self { start: Self::pwm_to_step(pwm_start), end: Self::pwm_to_step(pwm_end.max(pwm_start)) }
@@ -194,12 +194,8 @@ impl RxChannelRange {
     #[inline]
     #[must_use]
     pub fn is_range_active(channel_value: u16, start: u8, end: u8) -> bool {
-        if channel_value >= Self::MIN + u16::from(start) * Self::STEP
+        channel_value >= Self::MIN + u16::from(start) * Self::STEP
             && channel_value < Self::MIN + u16::from(end) * Self::STEP
-        {
-            return true;
-        }
-        false
     }
 
     #[must_use]
@@ -251,6 +247,7 @@ impl RxChannels {
     }
 
     #[must_use]
+    #[inline]
     pub const fn from_channels(channels: [u16; Self::CHANNEL_COUNT]) -> Self {
         Self(channels)
     }
@@ -314,6 +311,20 @@ impl IndexMut<Range<usize>> for RxChannels {
     }
 }
 
+impl Index<RangeTo<usize>> for RxChannels {
+    type Output = [u16];
+
+    fn index(&self, range: RangeTo<usize>) -> &Self::Output {
+        &self.0[range]
+    }
+}
+
+impl IndexMut<RangeTo<usize>> for RxChannels {
+    fn index_mut(&mut self, range: RangeTo<usize>) -> &mut Self::Output {
+        &mut self.0[range]
+    }
+}
+
 impl RxChannels {
     /// Returns value of channel, or `RxChannelEnum::LOW` if channel index invalid.
     #[must_use]
@@ -325,6 +336,13 @@ impl RxChannels {
     #[must_use]
     pub fn channels(&self) -> [u16; Self::CHANNEL_COUNT] {
         self.0
+    }
+
+    pub fn set_channel(&mut self, channel: RxChannel, value: u16) {
+        let index = channel as usize;
+        if index < Self::CHANNEL_COUNT {
+            self.0[index] = value;
+        }
     }
 
     pub fn set_channels_to_failsafe_values(&mut self) {
@@ -339,9 +357,9 @@ mod test_traits {
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     fn is_full_no_default<T: Sized + Send + Sync + Unpin + Copy + Clone + PartialEq>() {}
     #[cfg(feature = "serde")]
-    fn is_serde<T: Serialize + MaxSize + for<'a> Deserialize<'a>>() {}
+    fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {

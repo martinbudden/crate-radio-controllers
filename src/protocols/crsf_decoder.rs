@@ -143,46 +143,11 @@ impl CrsfDecoder {
 
         None
     }
-}
-
-#[cfg(test)]
-mod test_traits {
-    use super::*;
-
-    fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
-
-    #[test]
-    fn normal_types() {
-        is_full::<CrsfDecoder>();
-    }
-}
-
-#[cfg(test)]
-mod crsf_tests {
-    #![allow(clippy::panic)]
-
-    use super::*; // Assumes CrsfDecoder, CrsfFrame, and CRSF_PAYLOAD_LEN are in scope
-
-    /// Standard CRSF CRC8 implementation (DVB-S2 variant, polynomial 0xD5)
-    /// Used here to cleanly generate valid testing packets.
-    fn calculate_test_crc8(data: &[u8]) -> u8 {
-        let mut crc = 0u8;
-        for &byte in data {
-            crc ^= byte;
-            for _ in 0..8 {
-                if (crc & 0x80) != 0 {
-                    crc = (crc << 1) ^ 0xD5;
-                } else {
-                    crc <<= 1;
-                }
-            }
-        }
-        crc
-    }
 
     /// Helper function to build a completely valid, binary-accurate CRSF packet.
     /// Packs 16 channels into 11-bit chunks, appends type headers, and stamps the CRC8 byte.
-    fn create_crsf_stream(input_channels: [u16; 16]) -> [u8; 26] {
+    #[must_use]
+    pub fn create_crsf_packet(input_channels: [u16; 16]) -> [u8; 26] {
         let mut packet = [0u8; 26];
         packet[0] = 0xC8; // Address byte
         packet[1] = 24; // Length (1 byte Type + 22 bytes Payload + 1 byte CRC)
@@ -211,11 +176,30 @@ mod crsf_tests {
         }
 
         // Calculate and append the final CRC8 byte over indices 2..25 (Type + Channel Payload)
-        let crc = calculate_test_crc8(&packet[2..25]);
+        let crc = CrcDvbS2::calculate(&packet[2..25]);
         packet[25] = crc;
 
         packet
     }
+}
+
+#[cfg(test)]
+mod test_traits {
+    use super::*;
+
+    fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
+
+    #[test]
+    fn normal_types() {
+        is_full::<CrsfDecoder>();
+    }
+}
+
+#[cfg(test)]
+mod crsf_tests {
+    #![allow(clippy::panic)]
+
+    use super::*; // Assumes CrsfDecoder, CrsfFrame, and CRSF_PAYLOAD_LEN are in scope
 
     #[test]
     fn test_successful_crsf_decode() {
@@ -223,7 +207,7 @@ mod crsf_tests {
 
         let expected_channels = [1000, 1500, 172, 2000, 111, 1890, 512, 1024, 1500, 992, 1234, 45, 2047, 0, 777, 1520];
 
-        let crsf_stream = create_crsf_stream(expected_channels);
+        let crsf_stream = CrsfDecoder::create_crsf_packet(expected_channels);
         assert_eq!(
             crsf_stream,
             [
@@ -264,7 +248,7 @@ mod crsf_tests {
     fn test_corrupted_crc_rejection() {
         let mut decoder = CrsfDecoder::new();
         let input_channels = [1000; 16];
-        let mut stream = create_crsf_stream(input_channels);
+        let mut stream = CrsfDecoder::create_crsf_packet(input_channels);
 
         // Intentionally corrupt the final CRC byte.
         let last_idx = stream.len() - 1;
@@ -285,7 +269,7 @@ mod crsf_tests {
     fn test_noise_and_recovery() {
         let mut decoder = CrsfDecoder::new();
         let input_channels = [1500; 16];
-        let valid_packet = create_crsf_stream(input_channels);
+        let valid_packet = CrsfDecoder::create_crsf_packet(input_channels);
 
         // Create a fixed stack noise prefix array (6 bytes)
         let noise = [0x00, 0xC7, 0xC8, 0x02, 0x16, 0xFF]; // Includes a false start 0xC8
