@@ -34,7 +34,7 @@ impl State {
     pub fn on_byte_received(
         &mut self,
         byte: u8,
-        buffer: &mut [u8; IbusDecoder::PAYLOAD_LENGTH],
+        buffer: &mut [u8; IbusDecoder::PAYLOAD_SIZE],
     ) -> Option<(RxChannels, RxLinkStatus)> {
         let mut complete = false;
 
@@ -101,7 +101,7 @@ impl State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IbusDecoder {
     state: State,
-    buffer: [u8; Self::PAYLOAD_LENGTH],
+    buffer: [u8; Self::PAYLOAD_SIZE],
 }
 
 impl Default for IbusDecoder {
@@ -113,13 +113,13 @@ impl Default for IbusDecoder {
 impl IbusDecoder {
     #[allow(unused)]
     pub const CHANNEL_COUNT: usize = 14;
-    pub const PACKET_LENGTH: usize = 32;
-    const PAYLOAD_LENGTH: usize = 28;
+    pub const PACKET_SIZE: usize = 32;
+    const PAYLOAD_SIZE: usize = 28;
 
     /// Constructor.
     #[must_use]
     pub const fn new() -> Self {
-        Self { state: State::WaitForSizeByte, buffer: [0u8; Self::PAYLOAD_LENGTH] }
+        Self { state: State::WaitForSizeByte, buffer: [0u8; Self::PAYLOAD_SIZE] }
     }
 }
 
@@ -131,7 +131,7 @@ impl IbusDecoder {
     }
 
     #[allow(unused)]
-    pub fn parse_packet(&mut self, buffer: &[u8; Self::PACKET_LENGTH]) -> Option<(RxChannels, RxLinkStatus)> {
+    pub fn parse_packet(&mut self, buffer: &[u8; Self::PACKET_SIZE]) -> Option<(RxChannels, RxLinkStatus)> {
         for byte in buffer {
             if let Some(result) = self.on_byte_received(*byte) {
                 return Some(result);
@@ -142,8 +142,8 @@ impl IbusDecoder {
 
     /// Helper function to build an IBUS frame.
     #[must_use]
-    pub fn create_ibus_frame(channels: [u16; IbusDecoder::CHANNEL_COUNT]) -> [u8; Self::PACKET_LENGTH] {
-        let mut frame = [0u8; 32];
+    pub fn create_ibus_frame(channels: [u16; Self::CHANNEL_COUNT]) -> [u8; Self::PACKET_SIZE] {
+        let mut frame = [0u8; Self::PACKET_SIZE];
         frame[0] = State::SIZE_BYTE;
         frame[1] = State::COMMAND_BYTE;
 

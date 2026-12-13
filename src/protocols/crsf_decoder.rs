@@ -126,6 +126,7 @@ impl Default for CrsfDecoder {
 impl CrsfDecoder {
     pub const CHANNEL_COUNT: usize = 16;
     pub const MAX_PACKET_SIZE: usize = 64;
+    pub const CRSF_PACKET_SIZE: usize = 26;
 
     // Length of the bit-packed payload (16 channels * 11 bits = 176 bits = 22 bytes).
     // const RC_PAYLOAD_LENGTH: usize = 22;
@@ -148,8 +149,8 @@ impl CrsfDecoder {
     /// Helper function to build a completely valid, binary-accurate CRSF packet.
     /// Packs 16 channels into 11-bit chunks, appends type headers, and stamps the CRC8 byte.
     #[must_use]
-    pub fn create_crsf_packet(input_channels: [u16; 16]) -> [u8; 26] {
-        let mut packet = [0u8; 26];
+    pub fn create_crsf_packet(input_channels: [u16; Self::CHANNEL_COUNT]) -> [u8; Self::CRSF_PACKET_SIZE] {
+        let mut packet = [0u8; Self::CRSF_PACKET_SIZE];
         packet[0] = 0xC8; // Address byte
         packet[1] = 24; // Length (1 byte Type + 22 bytes Payload + 1 byte CRC)
         packet[2] = 0x16; // Type: RC Channels Packed Frame
@@ -274,9 +275,9 @@ mod crsf_tests {
 
         // Create a fixed stack noise prefix array (6 bytes)
         let noise = [0x00, 0xC7, 0xC8, 0x02, 0x16, 0xFF]; // Includes a false start 0xC8
-        let mut noisy_stream = [0u8; 6 + 26];
-        noisy_stream[..6].copy_from_slice(&noise);
-        noisy_stream[6..].copy_from_slice(&valid_packet);
+        let mut noisy_stream = [0u8; 6 + CrsfDecoder::CRSF_PACKET_SIZE];
+        noisy_stream[..noise.len()].copy_from_slice(&noise);
+        noisy_stream[noise.len()..].copy_from_slice(&valid_packet);
 
         let mut decoded_frame = None;
         #[allow(clippy::explicit_iter_loop)]

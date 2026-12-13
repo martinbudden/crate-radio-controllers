@@ -9,7 +9,7 @@ that is each release may contain incompatible API changes.
 
 Once the API has stabilized this project will adopt semantic versioning, the first release to do so will be `0.2.0`.
 
-## [0.1.10] - 2026-12-xx
+## [0.1.10] - 2026-12-13
 
 ### Added
 
@@ -22,6 +22,7 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 - moved `MaxSize` trait out of `serde` feature into `storage` feature.
 - moved `on_byte_received` out of `CrsfDecoder` into `State`.
 - moved `on_byte_received` out of `IbusDecoder` into `State`.
+- tidied decoder constants.
 
 ## [0.1.9] - 2026-10-23
 
