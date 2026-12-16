@@ -4,7 +4,7 @@ use core::ops::{Index, IndexMut, Range, RangeTo};
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 /// AETR (ailerons, elevators, throttle, rudder) ordering.
@@ -120,7 +120,7 @@ pub struct RxChannelRange {
     pub end: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RxChannelRange {}
 
 impl Default for RxChannelRange {
@@ -362,7 +362,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -376,7 +376,7 @@ mod test_traits {
     fn serde_types() {
         is_serde::<RxChannelRange>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<RxChannelRange>();

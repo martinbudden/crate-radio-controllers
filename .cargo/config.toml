@@ -2,11 +2,11 @@
 # Run using: 'cargo test-none'
 test-none = [ "test", "--no-default-features"]
 test-serde = "test --features serde"
-test-storage = "test --features storage"
+test-storage = "test --features sequential-storage"
 
 check-none = [ "check", "--no-default-features"]
 check-serde = [ "check", "--no-default-features", "--features", "serde"]
-check-storage = [ "check", "--no-default-features", "--features", "serde, storage"]
+check-storage = [ "check", "--no-default-features", "--features", "serde, sequential-storage"]
 
 # Continuous Integration
 ci = "run --package xtask --bin xtask"

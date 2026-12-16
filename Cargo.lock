@@ -202,7 +202,7 @@ dependencies = [
 [[package]]
 name = "simple-bitset"
 version = "0.1.9"
-source = "git+https://github.com/martinbudden/crate-simple-bitset#9ab0f347183aae4c889c4c920964e3a53cf9e594"
+source = "git+https://github.com/martinbudden/crate-simple-bitset#0ec28a3403bbbd7ae0729bba89c8a7569df0df26"
 dependencies = [
  "postcard",
  "rustc_version",

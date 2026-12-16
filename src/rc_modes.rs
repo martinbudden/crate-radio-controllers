@@ -8,7 +8,7 @@ use simple_bitset::BitSet64;
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 /// Radio control modes.<br><br>
@@ -25,7 +25,7 @@ pub struct RcModes {
     pub macs: ModeActivationConditions,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcModes {}
 
 impl Default for RcModes {
@@ -263,7 +263,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -271,7 +271,7 @@ mod test_traits {
         is_full::<RcModes>();
         #[cfg(feature = "serde")]
         is_serde::<RcModes>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<RcModes>();
     }
 }

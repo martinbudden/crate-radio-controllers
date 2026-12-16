@@ -4,7 +4,7 @@ use super::RxChannelRange;
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,7 +21,7 @@ pub struct RcAdjustmentRange {
     pub adjustment_scale: u16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcAdjustmentRange {}
 
 impl Default for RcAdjustmentRange {
@@ -60,7 +60,7 @@ pub enum RcAdjustmentMode {
     Select,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcAdjustmentMode {}
 
 impl RcAdjustmentMode {
@@ -80,7 +80,7 @@ pub struct RcTimedAdjustmentState {
     pub ready: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcTimedAdjustmentState {}
 
 impl Default for RcTimedAdjustmentState {
@@ -105,7 +105,7 @@ pub struct RcContinuosAdjustmentState {
     pub last_rc_data: u16,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcContinuosAdjustmentState {}
 
 impl RcContinuosAdjustmentState {
@@ -130,7 +130,7 @@ pub struct RcAdjustmentData {
     pub switch_positions: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcAdjustmentData {}
 
 impl RcAdjustmentData {
@@ -156,7 +156,7 @@ pub struct RcAdjustmentConfig {
     pub data: u8,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcAdjustmentConfig {}
 
 impl RcAdjustmentConfig {
@@ -183,7 +183,7 @@ mod test_traits {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -205,7 +205,7 @@ mod test_traits {
         is_serde::<RcAdjustmentData>();
         is_serde::<RcAdjustmentRange>();
     }
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     #[test]
     fn storage_types() {
         is_storage::<RcAdjustmentRange>();

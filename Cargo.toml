@@ -30,7 +30,7 @@ all-features = true
 # Core backend features declared explicitly
 serde = ["dep:serde", "simple-bitset/serde"]
 postcard = ["dep:postcard", "serde", "simple-bitset/postcard"]
-storage = ["dep:sequential-storage", "serde", "simple-bitset/postcard"]
+sequential-storage = ["dep:sequential-storage", "serde", "simple-bitset/postcard"]
 
 [dependencies]
 # Storage

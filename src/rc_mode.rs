@@ -2,7 +2,7 @@
 use ::serde::{Deserialize, Serialize};
 #[cfg(feature = "postcard")]
 use postcard::experimental::max_size::MaxSize;
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 use sequential_storage::map::PostcardValue;
 
 /// Betaflight compatible RC modes.
@@ -124,7 +124,7 @@ impl RcMode {
     pub const LAP_TIMER_RESET: u8 = Self::LapTimerReset as u8;
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcMode {}
 
 impl_try_from_u8!(RcMode);
@@ -201,7 +201,7 @@ pub enum RcModeLogic {
     And = 1,
 }
 
-#[cfg(feature = "storage")]
+#[cfg(feature = "sequential-storage")]
 impl PostcardValue<'_> for RcModeLogic {}
 
 impl_try_from_u8!(RcModeLogic);
@@ -318,7 +318,7 @@ mod tests {
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
     #[cfg(feature = "postcard")]
     fn is_postcard<T: MaxSize>() {}
-    #[cfg(feature = "storage")]
+    #[cfg(feature = "sequential-storage")]
     fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
@@ -327,11 +327,11 @@ mod tests {
         is_full::<RcModeLogic>();
         #[cfg(feature = "serde")]
         is_serde::<RcMode>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<RcMode>();
         #[cfg(feature = "serde")]
         is_serde::<RcModeLogic>();
-        #[cfg(feature = "storage")]
+        #[cfg(feature = "sequential-storage")]
         is_storage::<RcModeLogic>();
     }
 }
