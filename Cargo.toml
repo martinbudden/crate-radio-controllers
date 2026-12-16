@@ -11,8 +11,7 @@ description = "Drivers for SBUS, IBUS, and Crossfire/ExpressLRS receivers."
 keywords = ["sbus", "ibus", "crossfire", "express_lrs", "no_std"]
 categories = [
     "embedded",
-    "mathematics",
-    "no-std",
+    "no-std::no-alloc",
     "science::robotics",
     "aerospace::drones",
 ]
@@ -29,9 +28,9 @@ all-features = true
 #default = ["esp32"]
 
 # Core backend features declared explicitly
-serde = ["dep:serde", "postcard", "simple-bitset/serde"]
-storage = ["dep:sequential-storage", "serde", "simple-bitset/storage"]
-
+serde = ["dep:serde", "simple-bitset/serde"]
+postcard = ["dep:postcard", "serde", "simple-bitset/postcard"]
+storage = ["dep:sequential-storage", "serde", "simple-bitset/postcard"]
 
 [dependencies]
 # Storage
@@ -39,8 +38,8 @@ serde = { version = "1.0.230", default-features = false, features = ["derive"], 
 postcard = { version = "1.2.0", default-features = false, features = ["embedded-io", "experimental-derive"], optional = true }
 sequential-storage = { version = "8.0.2", default-features = false, features = ["postcard"], optional = true }
 
-simple-bitset = { version = "0.1.9", default-features = false }
-#simple-bitset = { git = "https://github.com/martinbudden/crate-simple-bitset", default-features = false }
+#simple-bitset = { version = "0.1.9", default-features = false }
+simple-bitset = { git = "https://github.com/martinbudden/crate-simple-bitset", default-features = false }
 #simple-bitset = { path = "../simple-bitset", default-features = false }
 
 

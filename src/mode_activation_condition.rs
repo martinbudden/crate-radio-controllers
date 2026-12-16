@@ -3,14 +3,16 @@ use core::ops::{Index, IndexMut, Range, RangeTo};
 
 #[cfg(feature = "serde")]
 use ::serde::{Deserialize, Serialize};
+#[cfg(feature = "postcard")]
+use postcard::experimental::max_size::MaxSize;
 #[cfg(feature = "storage")]
-use {postcard::experimental::max_size::MaxSize, sequential_storage::map::PostcardValue};
+use sequential_storage::map::PostcardValue;
 
 /// Mode Activation Condition (MAC).<br><br>
 ///
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct ModeActivationCondition {
     pub mode_id: RcMode,
     pub mode_logic: RcModeLogic,
@@ -89,7 +91,7 @@ impl ModeActivationCondition {
 /// Array of mode activation conditions.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "storage", derive(MaxSize))]
+#[cfg_attr(feature = "postcard", derive(MaxSize))]
 pub struct ModeActivationConditions([Option<ModeActivationCondition>; Self::COUNT]);
 
 impl ModeActivationConditions {
@@ -185,8 +187,10 @@ mod test_traits {
     fn is_full<T: Sized + Send + Sync + Unpin + Copy + Clone + Default + PartialEq>() {}
     #[cfg(feature = "serde")]
     fn is_serde<T: Serialize + for<'a> Deserialize<'a>>() {}
+    #[cfg(feature = "postcard")]
+    fn is_postcard<T: MaxSize>() {}
     #[cfg(feature = "storage")]
-    fn is_storage<T: MaxSize + for<'a> PostcardValue<'a>>() {}
+    fn is_storage<T: for<'a> PostcardValue<'a>>() {}
 
     #[test]
     fn normal_types() {

@@ -9,6 +9,17 @@ that is each release may contain incompatible API changes.
 
 Once the API has stabilized this project will adopt semantic versioning, the first release to do so will be `0.2.0`.
 
+## [0.1.11] - 2026-12-xx
+
+### Added
+
+- `postcard` feature.
+
+### Changed
+
+- Updated to `simple-bitset` version `0.1.x`.
+- moved `MaxSize` trait out of `storage` feature into `postcard` feature.
+
 ## [0.1.10] - 2026-12-13
 
 ### Added
@@ -28,9 +39,9 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 
 ### Changed
 
+- Updated to `simple-bitset` version `0.1.9`.
 - Changed `.markdownlint.json` to allow more inline HTML.
 - Improved tests.
-- Updated to `simple-bitset` version `0.1.9`.
 
 ### Removed
 
@@ -49,6 +60,8 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 
 ### Changed
 
+- Updated to `simple-bitset` version `0.1.8`.
+- Updated to `sequential-storage` version `8.0.2`.
 - Split `serde` feature into `serde` and `storage`.
 - Updated to Rust version 1.89.
 - Changed `RxChannel` from `struct` to `enum`.
@@ -66,8 +79,6 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 - Rearranged directory structure.
 - Split `serde` feature into `serde` and `storage`.
 - Updated `crc`.
-- Updated to `sequential-storage` version `8.0.2`.
-- Updated to `simple-bitset` version `0.1.8`.
 
 ### Removed
 
@@ -87,8 +98,8 @@ Once the API has stabilized this project will adopt semantic versioning, the fir
 
 ### Changed
 
-- General renaming from "Receiver" to "Radio" to avoid confusion with Embassy `Watch` `Receiver`s.
 - Updated to `sequential-storage` `0.8.1`.
+- General renaming from "Receiver" to "Radio" to avoid confusion with Embassy `Watch` `Receiver`s.
 - Use `enum`s rather than `u8`s for config values where appropriate.
 - Improved conversion of `enum`s to `u8`s.
 - Fixed CRC calculation.
